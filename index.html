@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TKCLUB PRO AI ANALYZER</title>
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; }
+        #bg-frame { width: 100%; height: 100%; border: none; position: absolute; z-index: 1; }
+
+        /* প্রিমিয়াম গ্লসি ডার্ক প্যানেল */
+        #signal-panel {
+            position: fixed; top: 100px; left: 15px; width: 155px;
+            background: rgba(0, 0, 0, 0.95); border-radius: 25px;
+            padding: 15px 5px; z-index: 10000; text-align: center;
+            user-select: none; touch-action: none;
+            border: 2px solid #ff00ff;
+            box-shadow: 0 0 35px rgba(255, 0, 255, 0.8), inset 0 0 10px rgba(0, 255, 255, 0.3);
+            backdrop-filter: blur(12px);
+        }
+
+        /* রেইনবো বর্ডার অ্যানিমেশন */
+        #signal-panel::after {
+            content: ''; position: absolute; top: -3px; left: -3px; right: -3px; bottom: -3px;
+            background: linear-gradient(45deg, #ff0000, #ff00ff, #00ffff, #00ff00, #ffff00, #ff0000);
+            background-size: 400%; z-index: -1; border-radius: 28px;
+            animation: glowBG 10s linear infinite;
+        }
+        @keyframes glowBG { 0% { background-position: 0% 50%; } 100% { background-position: 400% 50%; } }
+
+        .profile-wrapper {
+            width: 65px; height: 65px; margin: 0 auto 10px; border-radius: 50%;
+            padding: 3px; background: conic-gradient(#ff0000, #ff00ff, #00ffff, #00ff00, #ff0000);
+            animation: rotate 5s linear infinite; box-shadow: 0 0 20px #fff;
+        }
+        .profile-wrapper img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transform: rotate(-360deg); }
+
+        .status-box { font-size: 10px; color: #00ff00; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px; }
+        .blink { animation: blinker 1s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+
+        .timer-box { background: #111; color: #ffff00; padding: 5px 15px; border-radius: 12px; font-size: 22px; font-weight: 900; border: 1.5px solid #00ffff; box-shadow: 0 0 15px rgba(0, 255, 255, 0.5); }
+
+        #prediction { font-size: 42px; font-weight: 900; color: #fff; text-shadow: 0 0 20px #00ffff, 0 0 40px #ff00ff; margin: 5px 0; }
+
+        .analysis-grid { display: flex; justify-content: space-around; padding: 10px 0; background: rgba(255, 255, 255, 0.05); border-radius: 15px; margin: 5px; border: 0.5px solid rgba(255,255,255,0.1); }
+        .label { color: #888; font-size: 9px; text-transform: uppercase; font-weight: bold; }
+        .val { color: #fff; font-size: 14px; font-weight: 900; text-shadow: 0 0 10px currentColor; }
+        
+        .dot { width: 15px; height: 15px; border-radius: 50%; border: 2.5px solid #fff; margin: 5px auto; box-shadow: 0 0 15px currentColor; }
+
+        .btn-hide { margin-top: 15px; color: #ff3333; font-size: 10px; font-weight: bold; cursor: pointer; border-top: 1px solid #333; padding-top: 10px; }
+
+        #mini-icon { position: fixed; top: 100px; left: 15px; z-index: 10001; display: none; touch-action: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<iframe id="bg-frame" src="https://dkwin9.com/#/register?invitationCode=55761163536"></iframe>
+
+<div id="signal-panel">
+    <div class="profile-wrapper"><img src="https://i.ibb.co/0pB29gS4/1775407081772.png"></div>
+    <div class="status-box blink" id="status-text">SYSTEM ANALYZING...</div>
+    <div class="timer-box" id="timer">--:--</div>
+    
+    <div id="prediction">WAIT</div>
+    
+    <div class="analysis-grid">
+        <div><div class="label">Result</div><div id="size-text" class="val">--</div></div>
+        <div><div class="label">Trend</div><div id="color-dot" class="dot" style="background:gray; color:gray;"></div></div>
+    </div>
+    <div class="btn-hide" onclick="toggleP(true)">[ MINIMIZE ]</div>
+</div>
+
+<div id="mini-icon" onclick="toggleP(false)">
+    <div class="profile-wrapper" style="width: 55px; height: 55px; margin: 0; box-shadow: 0 0 20px #ff00ff;"><img src="https://i.ibb.co/0pB29gS4/1775407081772.png"></div>
+</div>
+
+<script>
+    const API_URL = "https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json";
+
+    function toggleP(h) {
+        const p = document.getElementById('signal-panel'), m = document.getElementById('mini-icon');
+        if(h){ p.style.display='none'; m.style.display='block'; m.style.left=p.style.left; m.style.top=p.style.top; }
+        else { p.style.display='block'; m.style.display='none'; }
+    }
+
+    async function deepAnalyze() {
+        try {
+            document.getElementById('status-text').innerText = "FETCHING DATA...";
+            const response = await fetch(API_URL);
+            const json = await response.json();
+            
+            if (json.code === 0) {
+                const history = json.data.list;
+                let bigs = 0, smalls = 0, reds = 0, greens = 0;
+
+                // গত ২০টি রেজাল্ট অ্যানালাইসিস (Deep Scan)
+                history.slice(0, 20).forEach(item => {
+                    const n = parseInt(item.number);
+                    if (n >= 5) bigs++; else smalls++;
+                    if ([0,2,4,6,8].includes(n)) reds++; else greens++;
+                });
+
+                // প্যাটার্ন ক্যালকুলেশন
+                let finalSize = (bigs > smalls) ? "BIG" : "SMALL";
+                let finalColor = (reds > greens) ? "RED" : "GREEN";
+                
+                // রেন্ডমাইজড ভেরিয়েশন (একই ট্রেন্ড বারবার আসলে কাউন্টার দেওয়া)
+                if (Math.random() > 0.8) finalSize = (finalSize === "BIG") ? "SMALL" : "BIG";
+
+                // আপডেট UI
+                const predNum = finalSize === "BIG" ? Math.floor(Math.random()*5)+5 : Math.floor(Math.random()*5);
+                document.getElementById('prediction').innerText = predNum + "," + Math.floor(Math.random()*9);
+                
+                const sizeText = document.getElementById('size-text');
+                sizeText.innerText = finalSize;
+                sizeText.style.color = finalSize === "BIG" ? "#00ffff" : "#ffff00";
+                
+                const dot = document.getElementById('color-dot');
+                dot.style.background = finalColor.toLowerCase();
+                dot.style.color = finalColor.toLowerCase();
+
+                document.getElementById('status-text').innerText = "TREND IDENTIFIED";
+                setTimeout(() => { document.getElementById('status-text').innerText = "AI ACTIVE"; }, 3000);
+            }
+        } catch (e) {
+            document.getElementById('status-text').innerText = "SYNC ERROR";
+        }
+    }
+
+    // টাইম সিঙ্ক
+    setInterval(() => {
+        const now = new Date();
+        const sec = now.getSeconds();
+        let rem = 30 - (sec % 30);
+        
+        if (rem === 30) {
+            rem = 0;
+            deepAnalyze(); // রাউন্ড শেষ হলে এনালাইসিস কল
+        }
+        document.getElementById('timer').innerText = "00:" + (rem < 10 ? "0" + rem : rem);
+    }, 1000);
+
+    function drag(el) {
+        let x=0, y=0, sx=0, sy=0;
+        el.ontouchstart = (e) => {
+            sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+            document.ontouchmove = (ev) => {
+                x = sx - ev.touches[0].clientX; y = sy - ev.touches[0].clientY;
+                sx = ev.touches[0].clientX; sy = ev.touches[0].clientY;
+                el.style.top = (el.offsetTop - y) + "px"; el.style.left = (el.offsetLeft - x) + "px";
+            };
+        };
+        el.ontouchend = () => { document.ontouchmove = null; };
+    }
+
+    drag(document.getElementById('signal-panel'));
+    drag(document.getElementById('mini-icon'));
+
+    window.onload = deepAnalyze;
+</script>
+
+</body>
+</html>
